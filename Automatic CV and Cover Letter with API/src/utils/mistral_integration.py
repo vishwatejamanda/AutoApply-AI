@@ -1,10 +1,10 @@
 """
-OpenAI integration module for analyzing job descriptions and tailoring CV/cover letter.
-This module provides functionality to interact with OpenAI API.
+Mistral integration module for analyzing job descriptions and tailoring CV/cover letter.
+This module provides functionality to interact with Mistral API.
 """
 
 import os
-from openai import OpenAI
+from mistralai import Mistral
 from typing import Dict, List, Tuple, Any, Optional
 import json
 import re
@@ -13,19 +13,19 @@ from bs4 import BeautifulSoup
 import time
 
 
-class OpenAIIntegration:
-    """Class for handling OpenAI API interactions."""
+class MistralIntegration:
+    """Class for handling Mistral API interactions."""
     
     def __init__(self, api_key: Optional[str] = None):
-        """Initialize OpenAI integration.
+        """Initialize Mistral integration.
         
         Args:
-            api_key: OpenAI API key (optional, can be set via environment variable)
+            api_key: Mistral API key (optional, can be set via environment variable)
         """
         # If API key is provided, use it; otherwise check environment variable
-        self.api_key = api_key or os.environ.get("OPENAI_API_KEY")
+        self.api_key = api_key or os.environ.get("MISTRAL_API_KEY")
         if self.api_key:
-            self.client = OpenAI(api_key=self.api_key)
+            self.client = Mistral(api_key=self.api_key)
         else:
             self.client = None
     
@@ -38,13 +38,13 @@ class OpenAIIntegration:
         return bool(self.api_key) and bool(self.client)
     
     def set_api_key(self, api_key: str) -> None:
-        """Set the OpenAI API key.
+        """Set the Mistral API key.
         
         Args:
-            api_key: OpenAI API key
+            api_key: Mistral API key
         """
         self.api_key = api_key
-        self.client = OpenAI(api_key=api_key)
+        self.client = Mistral(api_key=api_key)
         
     def extract_job_description_from_url(self, url: str) -> str:
         """Extract job description from LinkedIn URL.
@@ -108,8 +108,33 @@ class OpenAIIntegration:
         except Exception as e:
             raise ValueError(f"Error parsing job description: {str(e)}")
 
+    def generate_tailoring_prompt(self, job_description: str, cv_content: str) -> str:
+        """Generate the optimal prompt for tailoring the CV using Mistral itself."""
+        prompt = f"""
+        You are an elite AI prompt engineer. 
+        Your task is to write the absolute BEST prompt to instruct an AI on how to subtly and perfectly tailor a CV to a specific Job Description, without destroying the original styling or over-exaggerating.
+        The prompt you write MUST instruct the AI to output JSON containing EXACTLY:
+        - "profile_summary" (rewritten to match JD)
+        - "skills" (list of matching skills)
+        - "experience_highlights" (list of specific re-written bullet points that can seamlessly replace existing ones)
+        
+        Do NOT perform the tailoring yourself. ONLY write the prompt.
+        
+        JOB DESCRIPTION: 
+        {job_description}
+        
+        CV CONTENT: 
+        {cv_content}
+        """
+        response = self.client.chat.complete(
+            model="mistral-large-latest",
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.3
+        )
+        return response.choices[0].message.content
+
     def analyze_job_description(self, job_description_or_url: str, cv_content: str) -> Dict[str, Any]:
-        """Analyze job description and suggest CV modifications.
+        """Analyze job description and suggest CV modifications using a Mistral-generated prompt.
         
         Args:
             job_description_or_url: Text of the job description or LinkedIn URL
@@ -119,7 +144,7 @@ class OpenAIIntegration:
             Dictionary with suggested modifications for different CV sections
         """
         if not self.is_api_key_set():
-            raise ValueError("OpenAI API key is not set. Please set it using set_api_key() method.")
+            raise ValueError("Mistral API key is not set. Please set it using set_api_key() method.")
         
         # Check if input is a LinkedIn URL
         if job_description_or_url.startswith(('http://', 'https://')) and 'linkedin.com' in job_description_or_url:
@@ -130,52 +155,39 @@ class OpenAIIntegration:
         else:
             job_description = job_description_or_url
 
-        # Prepare the prompt for GPT
-        prompt = f"""
-        You are an expert CV and resume tailoring assistant. Your task is to analyze a job description 
-        and suggest modifications to a CV to better match the job requirements.
+        # Step 1: Use Mistral to generate the best prompt for tailoring this specific CV to this specific JD
+        optimal_prompt = self.generate_tailoring_prompt(job_description, cv_content)
+
+        # Step 2: Use the generated prompt to do the actual tailoring
+        final_prompt = f"""
+        {optimal_prompt}
         
-        JOB DESCRIPTION:
-        {job_description}
+        Remember to output ONLY valid JSON matching the requested structure.
         
-        CURRENT CV CONTENT:
-        {cv_content}
-        
-        Please analyze the job description and suggest specific modifications to the following sections of the CV:
-        1. Profile/Summary: Suggest a tailored professional summary that highlights relevant skills and experience.
-        2. Skills: Identify key skills from the job description that should be emphasized or added.
-        3. Experience: Suggest how to reframe or emphasize certain experiences to better match the job requirements.
-        
-        Format your response as a JSON object with the following structure:
-        {{
-            "profile_summary": "Suggested profile summary text",
-            "skills": ["skill1", "skill2", "skill3"],
-            "experience_highlights": ["point1", "point2", "point3"],
-            "keywords_to_emphasize": ["keyword1", "keyword2", "keyword3"]
-        }}
+        JOB DESCRIPTION: {job_description}
+        CURRENT CV: {cv_content}
         """
         
         try:
-            # Call OpenAI API
-            response = self.client.chat.completions.create(
-                model="gpt-4",  # Using GPT-4 for better analysis
+            # Call Mistral API
+            response = self.client.chat.complete(
+                model="mistral-large-latest",
                 messages=[
                     {"role": "system", "content": "You are an expert CV tailoring assistant that provides structured JSON responses."},
-                    {"role": "user", "content": prompt}
+                    {"role": "user", "content": final_prompt}
                 ],
-                temperature=0.5,  # Lower temperature for more focused responses
-                max_tokens=1000
+                temperature=0.4,
+                response_format={"type": "json_object"}
             )
             
             # Extract and parse the response
             result = response.choices[0].message.content
             
             try:
-                # Try to parse as JSON
                 return json.loads(result)
             except json.JSONDecodeError:
-                # If parsing fails, return raw response
-                return {"raw_response": result}
+                cleaned = result.replace("```json", "").replace("```", "").strip()
+                return json.loads(cleaned)
             
         except Exception as e:
             return {"error": str(e)}
@@ -192,9 +204,9 @@ class OpenAIIntegration:
             Tailored cover letter text
         """
         if not self.is_api_key_set():
-            raise ValueError("OpenAI API key is not set. Please set it using set_api_key() method.")
+            raise ValueError("Mistral API key is not set. Please set it using set_api_key() method.")
         
-        # Prepare the prompt for GPT
+        # Prepare the prompt for Mistral
         prompt = f"""
         You are an expert cover letter writing assistant. Your task is to tailor a cover letter 
         to better match a specific job description, while maintaining the original structure and tone.
@@ -219,15 +231,14 @@ class OpenAIIntegration:
         """
         
         try:
-            # Call OpenAI API
-            response = self.client.chat.completions.create(
-                model="gpt-4",  # Using GPT-4 for better writing
+            # Call Mistral API
+            response = self.client.chat.complete(
+                model="mistral-large-latest",
                 messages=[
                     {"role": "system", "content": "You are an expert cover letter writing assistant."},
                     {"role": "user", "content": prompt}
                 ],
-                temperature=0.7,  # Slightly higher temperature for creative writing
-                max_tokens=1000
+                temperature=0.7
             )
             
             # Extract the response

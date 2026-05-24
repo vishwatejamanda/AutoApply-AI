@@ -12,7 +12,7 @@ from unittest import mock
 sys.path.append('/home/ubuntu/cv_tailoring_project')
 
 from src.updaters.document_updater import DocumentUpdater
-from src.utils.openai_integration import OpenAIIntegration
+from src.utils.mistral_integration import MistralIntegration
 
 def test_document_updater():
     """Test the document updater module with mock responses."""
@@ -22,11 +22,11 @@ def test_document_updater():
     cv_path = '/home/ubuntu/cv_tailoring_project/data/Imon Hosen - Resume_Template_ATS.docx'
     cover_letter_path = '/home/ubuntu/cv_tailoring_project/data/Cover Letter_Imon .docx'
     
-    # Create a mock OpenAI integration
-    mock_openai = mock.MagicMock(spec=OpenAIIntegration)
+    # Create a mock Mistral integration
+    mock_mistral = mock.MagicMock(spec=MistralIntegration)
     
     # Set up mock responses
-    mock_openai.analyze_job_description.return_value = {
+    mock_mistral.analyze_job_description.return_value = {
         "raw_response": """
         {
             "profile_summary": "Information Engineering student at HAW Hamburg with experience in data analysis and project coordination, seeking a part-time working student role in IT Project Management.",
@@ -37,10 +37,10 @@ def test_document_updater():
         """
     }
     
-    mock_openai.tailor_cover_letter.return_value = "This is a tailored cover letter body text for testing purposes."
+    mock_mistral.tailor_cover_letter.return_value = "This is a tailored cover letter body text for testing purposes."
     
-    # Initialize document updater with mock OpenAI integration
-    document_updater = DocumentUpdater(cv_path, cover_letter_path, mock_openai)
+    # Initialize document updater with mock Mistral integration
+    document_updater = DocumentUpdater(cv_path, cover_letter_path, mock_mistral)
     
     # Test analyze_job_description method
     job_description = "This is a test job description for an IT Project Management position."
@@ -70,6 +70,6 @@ def test_document_updater():
     return True
 
 if __name__ == "__main__":
-    # Use patch to mock the OpenAI integration
-    with mock.patch('src.utils.openai_integration.OpenAIIntegration') as MockOpenAI:
+    # Use patch to mock the Mistral integration
+    with mock.patch('src.utils.mistral_integration.MistralIntegration') as MockMistral:
         test_document_updater()

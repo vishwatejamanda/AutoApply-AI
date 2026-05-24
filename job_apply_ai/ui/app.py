@@ -12,6 +12,11 @@ from flask import Flask, render_template, request, redirect, url_for, flash, sen
 import pandas as pd
 import zipfile
 import io
+from dotenv import load_dotenv
+from flask_session import Session
+
+# Load environment variables from .env file
+load_dotenv()
 
 from job_apply_ai.scraper.linkedin import LinkedInScraper
 from job_apply_ai.cv_modifier.cv_analyzer import CVAnalyzer, CVModifier, batch_process_jobs
@@ -36,13 +41,17 @@ app.config['JOBS_OUTPUT_DIR'] = os.path.join(app.config['UPLOAD_FOLDER'], 'jobs'
 ensure_directory_exists(app.config['CV_OUTPUT_DIR'])
 ensure_directory_exists(app.config['JOBS_OUTPUT_DIR'])
 
-# Ensure session data is saved
+# Ensure session data is saved using server-side filesystem
 app.config['SESSION_TYPE'] = 'filesystem'
+Session(app)
 
 @app.route('/')
 def index():
     """Render the home page."""
-    return render_template('index.html')
+    processed_jobs = session.get('processed_jobs', [])
+    excel_filename = session.get('excel_filename')
+    excel_path = session.get('jobs_file')
+    return render_template('index.html', jobs=processed_jobs, excel_file=excel_filename, excel_path=excel_path)
 
 @app.route('/search', methods=['GET', 'POST'])
 def search_jobs():
@@ -51,6 +60,10 @@ def search_jobs():
         keyword = request.form.get('keyword', '')
         location = request.form.get('location', '')
         max_jobs = int(request.form.get('max_jobs', 10))
+        date_since = request.form.get('date_since', 'pastMonth')
+        job_type = request.form.get('job_type', '')
+        remote_filter = request.form.get('remote_filter', '')
+        experience_level = request.form.get('experience_level', '')
         
         if not keyword or not location:
             flash('Please enter both job title and location', 'error')
@@ -58,8 +71,16 @@ def search_jobs():
         
         try:
             # Scrape jobs
-            scraper = LinkedInScraper(headless=True)
-            jobs = scraper.scrape_job_listings(keyword, location, max_jobs=max_jobs)
+            scraper = LinkedInScraper()
+            jobs = scraper.scrape_job_listings(
+                keyword, 
+                location, 
+                max_jobs=max_jobs,
+                date_since=date_since,
+                job_type=job_type,
+                remote_filter=remote_filter,
+                experience_level=experience_level
+            )
             
             if not jobs:
                 flash('No jobs found. Try different search terms.', 'warning')
@@ -79,7 +100,19 @@ def search_jobs():
             filename = f"linkedin_jobs_{today_date}.xlsx"
             filepath = os.path.join(app.config['JOBS_OUTPUT_DIR'], filename)
             
+            import pandas as pd
             df = pd.DataFrame(jobs)
+            
+            # Clean illegal characters for Excel
+            import re
+            def clean_for_excel(text):
+                if isinstance(text, str):
+                    return re.sub(r'[\000-\010]|[\013-\014]|[\016-\037]', '', text)
+                return text
+            
+            for col in df.columns:
+                df[col] = df[col].apply(clean_for_excel)
+                
             df.to_excel(filepath, index=False)
             session['jobs_file'] = filepath
             session['excel_filename'] = filename
@@ -93,11 +126,14 @@ def search_jobs():
                     matched_skills, matched_requirements, matched_categories = analyzer.extract_skills_from_description(job['description'])
                     job['matched_skills'] = matched_skills
                     job['matched_categories'] = matched_categories
-                    processed_jobs.append(job)
+                else:
+                    job['matched_skills'] = []
+                    job['matched_categories'] = {}
+                processed_jobs.append(job)
             
             session['processed_jobs'] = processed_jobs
             
-            return render_template('job_list.html', 
+            return render_template('index.html', 
                                   jobs=processed_jobs, 
                                   excel_file=filename,
                                   excel_path=filepath)
@@ -128,32 +164,13 @@ def upload_cv():
             file.save(filename)
             session['cv_template'] = filename
             flash('CV template uploaded successfully', 'success')
-            
-            # If we have jobs, redirect to job list
-            if session.get('processed_jobs'):
-                return redirect(url_for('job_list'))
+            # Always redirect back to the home page after upload
             return redirect(url_for('index'))
         else:
             flash('Please upload a .docx file', 'error')
             return redirect(request.url)
     
     return render_template('upload_cv.html')
-
-@app.route('/job_list')
-def job_list():
-    """Display the list of jobs with Make CV buttons."""
-    processed_jobs = session.get('processed_jobs', [])
-    excel_filename = session.get('excel_filename')
-    excel_path = session.get('jobs_file')
-    
-    if not processed_jobs:
-        flash('No jobs found. Please search for jobs first.', 'warning')
-        return redirect(url_for('index'))
-    
-    return render_template('job_list.html', 
-                          jobs=processed_jobs, 
-                          excel_file=excel_filename,
-                          excel_path=excel_path)
 
 @app.route('/download_excel')
 def download_excel():
@@ -174,84 +191,71 @@ def make_cv(job_id):
     
     if not processed_jobs or job_id >= len(processed_jobs):
         flash('Job not found', 'error')
-        return redirect(url_for('job_list'))
+        return redirect(url_for('index'))
     
     if not cv_template:
         flash('Please upload a CV template first', 'error')
-        return redirect(url_for('upload_cv'))
+        return redirect(url_for('index'))
     
     job = processed_jobs[job_id]
     
     try:
-        # Create CV modifier
-        modifier = CVModifier(cv_template)
-        
-        # Get matched categories
-        matched_categories = job.get('matched_categories', {})
-        
-        if not matched_categories:
-            # Try to extract skills again with the job title for context
-            analyzer = CVAnalyzer()
-            description = job.get('description', '')
-            if description:
-                # Add job title to the document's user_data for better skill extraction
-                doc = analyzer.nlp(description)
-                doc.user_data['job_title'] = job.get('title', '')
-                matched_skills, _, matched_categories = analyzer.extract_skills_from_description(description)
-                
-                if not matched_skills:
-                    # If still no skills, add some generic ones based on job title
-                    job_title = job.get('title', '').lower()
-                    logger.warning(f"No skills found for job: {job_title}")
-                    
-                    # Add some generic skills
-                    matched_categories = {
-                        "Soft Skills": ["communication", "teamwork", "problem solving", 
-                                       "time management", "adaptability"]
-                    }
-                    
-                    # Try to add some technical skills based on job title keywords
-                    if any(kw in job_title for kw in ["developer", "engineer", "programmer"]):
-                        matched_categories["Programming Languages"] = ["python", "javascript", "java"]
-                    elif any(kw in job_title for kw in ["data", "analyst", "analytics"]):
-                        matched_categories["Business & Analytics"] = ["excel", "sql", "data analysis"]
-                    elif any(kw in job_title for kw in ["manager", "lead", "director"]):
-                        matched_categories["Methodologies"] = ["agile", "scrum", "project management"]
-                    elif any(kw in job_title for kw in ["designer", "ux", "ui"]):
-                        matched_categories["Tools & Platforms"] = ["figma", "adobe", "sketch"]
-                    
-                    flash('No specific skills found in job description. Adding generic skills based on job title.', 'warning')
-        
-        # Update skills section
-        if modifier.update_skills_section(matched_categories):
-            # Save the modified CV
-            today_date = datetime.today().strftime("%Y-%m-%d")
-            safe_company = job['company'].replace(' ', '_')
-            safe_title = job['title'].replace(' ', '_')
-            output_filename = f"CV_{today_date}_{safe_company}_{safe_title}.docx"
-            output_path = os.path.join(app.config['CV_OUTPUT_DIR'], output_filename)
+        # Import the advanced Mistral updaters
+        import sys
+        api_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'Automatic CV and Cover Letter with API', 'src')
+        if api_dir not in sys.path:
+            sys.path.append(api_dir)
             
-            if modifier.save_modified_cv(output_path):
-                # Store the path for download
-                session['current_cv'] = output_path
-                session['current_cv_filename'] = output_filename
-                
-                # Update the job with the matched categories if they were generated here
-                job['matched_categories'] = matched_categories
-                
-                flash('CV generated successfully', 'success')
-                return render_template('cv_success.html', 
-                                      job=job, 
-                                      cv_filename=output_filename,
-                                      matched_categories=matched_categories)
+        from utils.mistral_integration import MistralIntegration
+        from updaters.document_updater import DocumentUpdater
         
-        flash('Failed to generate CV. Please check if your CV template has a skills section.', 'error')
-        return redirect(url_for('job_list'))
+        mistral = MistralIntegration()
+        if not mistral.is_api_key_set():
+            flash('Mistral API key not configured. Please set MISTRAL_API_KEY environment variable.', 'error')
+            return redirect(url_for('index'))
+            
+        # Create output filename
+        today_date = datetime.today().strftime("%Y-%m-%d")
+        safe_company = job['company'].replace(' ', '_')
+        safe_title = job['title'].replace(' ', '_')
+        output_filename = f"CV_{today_date}_{safe_company}_{safe_title}.docx"
+        output_path = os.path.join(app.config['CV_OUTPUT_DIR'], output_filename)
         
+        # Use advanced Mistral Document Updater
+        updater = DocumentUpdater(cv_template, mistral)
+        
+        # Safely get description, fallback to title if empty or None
+        description = job.get('description')
+        if not description or not str(description).strip():
+            description = job.get('title', 'Unknown Job Role')
+            
+        # This will automatically call mistral and update the document in place
+        _, suggestions = updater.update_cv(description, output_path)
+        
+        # Format the suggestions for the UI
+        matched_categories = {}
+        if "skills" in suggestions and suggestions["skills"]:
+            matched_categories["Skills Optimized"] = suggestions["skills"]
+        if "profile_summary" in suggestions and suggestions["profile_summary"]:
+            matched_categories["Profile Summary"] = ["Successfully rewritten to target this specific role"]
+        if "experience_highlights" in suggestions and suggestions["experience_highlights"]:
+            matched_categories["Experience Highlights"] = [f"{len(suggestions['experience_highlights'])} bullet points uniquely tailored"]
+        
+        # Store for download
+        session['current_cv'] = output_path
+        session['current_cv_filename'] = output_filename
+        
+        # We don't have matched categories in the old format anymore, but we can pass success
+        flash('CV generated successfully with advanced AI tailoring!', 'success')
+        return render_template('cv_success.html', 
+                              job=job, 
+                              cv_filename=output_filename,
+                              matched_categories=matched_categories)
+                              
     except Exception as e:
         logger.error(f"Error generating CV: {str(e)}")
         flash(f'An error occurred: {str(e)}', 'error')
-        return redirect(url_for('job_list'))
+        return redirect(url_for('index'))
 
 @app.route('/download_cv')
 def download_cv():
@@ -260,7 +264,7 @@ def download_cv():
     
     if not cv_path or not os.path.exists(cv_path):
         flash('CV file not found', 'error')
-        return redirect(url_for('job_list'))
+        return redirect(url_for('index'))
     
     return send_file(cv_path, as_attachment=True)
 
@@ -276,49 +280,57 @@ def make_all_cvs():
     
     if not cv_template:
         flash('Please upload a CV template first', 'error')
-        return redirect(url_for('upload_cv'))
+        return redirect(url_for('index'))
     
     try:
+        # Import the advanced Mistral updaters
+        import sys
+        api_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'Automatic CV and Cover Letter with API', 'src')
+        if api_dir not in sys.path:
+            sys.path.append(api_dir)
+            
+        from utils.mistral_integration import MistralIntegration
+        from updaters.document_updater import DocumentUpdater
+        
+        mistral = MistralIntegration()
+        if not mistral.is_api_key_set():
+            flash('Mistral API key not configured. Please set MISTRAL_API_KEY environment variable.', 'error')
+            return redirect(url_for('index'))
+            
         # Generate CVs for all jobs
         successful_jobs = []
         failed_jobs = []
         generated_cvs = []
         
-        # Create analyzer for re-extracting skills if needed
-        analyzer = CVAnalyzer()
-        
         for job in processed_jobs:
-            matched_categories = job.get('matched_categories', {})
-            
-            # If no skills matched, try to extract them again
-            if not matched_categories:
-                description = job.get('description', '')
-                if description:
-                    # Add job title to the document's user_data for better skill extraction
-                    doc = analyzer.nlp(description)
-                    doc.user_data['job_title'] = job.get('title', '')
-                    matched_skills, _, matched_categories = analyzer.extract_skills_from_description(description)
-                    job['matched_categories'] = matched_categories
-            
-            # Create a fresh copy of the template for each job
-            modifier = CVModifier(cv_template)
-            
-            # Update skills section
-            if modifier.update_skills_section(matched_categories):
-                # Save the modified CV
+            try:
+                # Safely get description, fallback to title if empty or None
+                description = job.get('description')
+                if not description or not str(description).strip():
+                    description = job.get('title', 'Unknown Job Role')
+                
+                # Create output filename
                 today_date = datetime.today().strftime("%Y-%m-%d")
                 safe_company = job['company'].replace(' ', '_')
                 safe_title = job['title'].replace(' ', '_')
                 output_filename = f"CV_{today_date}_{safe_company}_{safe_title}.docx"
                 output_path = os.path.join(app.config['CV_OUTPUT_DIR'], output_filename)
                 
-                if modifier.save_modified_cv(output_path):
-                    generated_cvs.append(output_path)
-                    successful_jobs.append(job)
-                else:
-                    failed_jobs.append(job)
-            else:
+                # Use advanced Mistral Document Updater
+                updater = DocumentUpdater(cv_template, mistral)
+                _, suggestions = updater.update_cv(description, output_path)
+                
+                generated_cvs.append(output_path)
+                successful_jobs.append(job)
+            except Exception as e:
+                error_msg = str(e)
+                logger.error(f"Failed to generate CV for {job.get('title')}: {error_msg}")
+                job['error_reason'] = error_msg
                 failed_jobs.append(job)
+                
+            # Add a 2.5-second delay between API calls to prevent Mistral rate limits (429 errors)
+            import time
+            time.sleep(2.5)
         
         if generated_cvs:
             session['generated_cvs'] = generated_cvs
@@ -333,13 +345,13 @@ def make_all_cvs():
                                   successful_jobs=successful_jobs,
                                   failed_jobs=failed_jobs)
         else:
-            flash('No CVs were generated. Make sure your CV template has a skills section.', 'warning')
-            return redirect(url_for('job_list'))
-        
+            flash('No CVs were generated.', 'warning')
+            return redirect(url_for('index'))
+            
     except Exception as e:
         logger.error(f"Error generating CVs: {str(e)}")
         flash(f'An error occurred: {str(e)}', 'error')
-        return redirect(url_for('job_list'))
+        return redirect(url_for('index'))
 
 @app.route('/download_all_cvs')
 def download_all_cvs():
@@ -348,7 +360,7 @@ def download_all_cvs():
     
     if not generated_cvs:
         flash('No generated CVs available', 'error')
-        return redirect(url_for('job_list'))
+        return redirect(url_for('index'))
     
     # Create a zip file in memory
     memory_file = io.BytesIO()

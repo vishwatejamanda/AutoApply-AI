@@ -1,244 +1,197 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Job Application AI Agent</title>
+    <title>AutoApply AI</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #f8f9fa;
-            padding-top: 30px;
-            padding-bottom: 50px;
-            color: #343a40;
+        :root {
+            --bg-color: #fafafa;
+            --surface-color: rgba(255, 255, 255, 0.95);
+            --border-color: #e5e5e5;
+            --text-primary: #171717;
+            --text-secondary: #737373;
+            --accent-primary: #171717;
+            --accent-hover: #404040;
+            --success: #16a34a;
         }
-        .hero-section {
-            background: linear-gradient(135deg, #0d6efd 0%, #0099ff 100%);
-            padding: 3rem;
-            border-radius: 1rem;
-            margin-bottom: 2.5rem;
-            color: white;
-            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            background-image: radial-gradient(#d4d4d8 1px, transparent 1px);
+            background-size: 24px 24px;
+            color: var(--text-primary);
+            padding-top: 60px;
+            padding-bottom: 80px;
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            font-weight: 600;
+            letter-spacing: -0.03em;
+            color: var(--text-primary);
         }
         .card {
-            border: none;
-            border-radius: 1rem;
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
-            margin-bottom: 2rem;
+            background: var(--surface-color);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--border-color);
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
             overflow: hidden;
+            margin-bottom: 1.5rem;
         }
         .card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.025);
+            transform: translateY(-2px);
         }
         .card-header {
-            background: linear-gradient(135deg, #0d6efd 0%, #0099ff 100%);
-            color: white;
-            font-weight: 600;
-            padding: 1.25rem;
-            border-bottom: none;
+            background: transparent;
+            border-bottom: 1px solid var(--border-color);
+            padding: 1.25rem 1.5rem;
+            font-weight: 500;
+            color: var(--text-primary);
         }
-        .card-body {
-            padding: 1.5rem;
+        .btn {
+            border-radius: 0.5rem;
+            font-weight: 500;
+            font-size: 0.9rem;
+            padding: 0.6rem 1.25rem;
+            transition: all 0.2s ease;
+            box-shadow: none;
         }
         .btn-primary {
-            background: linear-gradient(135deg, #0d6efd 0%, #0099ff 100%);
-            border: none;
-            padding: 0.6rem 1.5rem;
-            border-radius: 0.5rem;
-            font-weight: 500;
-            transition: all 0.3s ease;
+            background-color: var(--accent-primary);
+            border: 1px solid var(--accent-primary);
+            color: white;
         }
         .btn-primary:hover {
-            background: linear-gradient(135deg, #0957cc 0%, #0080d6 100%);
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(13, 110, 253, 0.3);
+            background-color: var(--accent-hover);
+            border-color: var(--accent-hover);
         }
         .btn-success {
-            background: linear-gradient(135deg, #198754 0%, #20c997 100%);
-            border: none;
-            padding: 0.6rem 1.5rem;
-            border-radius: 0.5rem;
-            font-weight: 500;
-            transition: all 0.3s ease;
+            background-color: var(--success);
+            border: 1px solid var(--success);
+            color: white;
         }
         .btn-success:hover {
-            background: linear-gradient(135deg, #146c43 0%, #1aa179 100%);
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(25, 135, 84, 0.3);
+            background-color: #15803d;
+            border-color: #15803d;
         }
-        .alert {
-            border-radius: 0.5rem;
-            border: none;
-            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+        .btn-secondary, .btn-light {
+            background-color: white;
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+        }
+        .btn-secondary:hover, .btn-light:hover {
+            background-color: #f5f5f5;
+            color: var(--text-primary);
         }
         .form-control {
+            background-color: white;
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
             border-radius: 0.5rem;
             padding: 0.75rem 1rem;
-            border: 1px solid #dee2e6;
-            background-color: #f8f9fa;
+            font-size: 0.95rem;
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.025);
         }
         .form-control:focus {
-            box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
-            border-color: #86b7fe;
-            background-color: #fff;
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 1px var(--accent-primary);
         }
         .form-label {
+            color: var(--text-primary);
             font-weight: 500;
+            font-size: 0.9rem;
             margin-bottom: 0.5rem;
         }
-        .feature-icon {
-            font-size: 2rem;
-            margin-bottom: 1rem;
-            color: #0d6efd;
-        }
-        .upload-area {
-            border: 2px dashed #dee2e6;
-            border-radius: 1rem;
-            padding: 2rem;
+        .hero-section {
+            background: transparent;
+            padding: 4rem 0;
             text-align: center;
-            transition: all 0.3s ease;
-            background-color: #f8f9fa;
-            margin-bottom: 1.5rem;
+        }
+        .hero-title {
+            font-size: 3rem;
+            font-weight: 700;
+            letter-spacing: -0.04em;
+            color: var(--text-primary);
+            margin-bottom: 1rem;
+        }
+        .alert {
+            background-color: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            color: #166534;
+            border-radius: 0.5rem;
+            font-size: 0.95rem;
+        }
+        .text-secondary {
+            color: var(--text-secondary) !important;
+        }
+
+        .upload-area {
+            border: 1px dashed var(--border-color);
+            border-radius: 0.75rem;
+            padding: 3rem 2rem;
+            text-align: center;
+            transition: all 0.2s ease;
+            background: rgba(255, 255, 255, 0.5);
             cursor: pointer;
         }
         .upload-area:hover {
-            border-color: #0d6efd;
-            background-color: #f1f8ff;
+            border-color: var(--accent-primary);
+            background: white;
         }
-        .upload-icon {
-            font-size: 2.5rem;
-            color: #0d6efd;
-            margin-bottom: 1rem;
+        .feature-item {
+            padding: 1.5rem;
+            text-align: center;
         }
-        .upload-text {
+        .feature-title {
             font-size: 1.1rem;
-            color: #495057;
+            font-weight: 600;
             margin-bottom: 0.5rem;
-        }
-        .upload-hint {
-            font-size: 0.9rem;
-            color: #6c757d;
-        }
-        .file-input {
-            display: none;
-        }
-        .workflow-step {
-            display: flex;
-            align-items: center;
-            margin-bottom: 1rem;
-        }
-        .step-number {
-            width: 30px;
-            height: 30px;
-            background-color: #0d6efd;
-            color: white;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: bold;
-            margin-right: 1rem;
-        }
-        .step-text {
-            flex: 1;
-        }
-        .info-card {
-            background-color: #e9f7fe;
-            border-left: 4px solid #0d6efd;
-            padding: 1rem;
-            border-radius: 0.5rem;
-            margin-bottom: 1.5rem;
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="hero-section text-center">
-            <h1 class="display-4 fw-bold mb-3">Job Application AI Agent</h1>
-            <p class="lead fs-4 mb-4">Automate your job search and generate tailored CVs with AI</p>
-            <div class="row justify-content-center mt-4">
-                <div class="col-md-8">
-                    <div class="row text-center">
-                        <div class="col-md-4">
-                            <div class="feature-icon">
-                                <i class="fas fa-search"></i>
-                            </div>
-                            <h5>Find Jobs</h5>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="feature-icon">
-                                <i class="fas fa-file-alt"></i>
-                            </div>
-                            <h5>Tailor CVs</h5>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="feature-icon">
-                                <i class="fas fa-check-circle"></i>
-                            </div>
-                            <h5>Apply Faster</h5>
-                        </div>
-                    </div>
-                </div>
-            </div>
+    <div class="container" style="max-width: 900px;">
+        <div class="hero-section">
+            <h1 class="hero-title">AutoApply AI</h1>
+            <p class="fs-5 text-secondary mx-auto" style="max-width: 600px;">
+                A minimalist, autonomous agent that tailors your resume for any role in seconds.
+            </p>
         </div>
         
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 {% for category, message in messages %}
-                    <div class="alert alert-{{ category }} alert-dismissible fade show mb-4" role="alert">
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
                         {{ message }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                     </div>
                 {% endfor %}
             {% endif %}
         {% endwith %}
         
-        <div class="info-card mb-4">
-            <h5><i class="fas fa-info-circle me-2"></i>How It Works</h5>
-            <div class="workflow-step">
-                <div class="step-number">1</div>
-                <div class="step-text">Upload your CV template (.docx format)</div>
-            </div>
-            <div class="workflow-step">
-                <div class="step-number">2</div>
-                <div class="step-text">Search for jobs by title and location</div>
-            </div>
-            <div class="workflow-step">
-                <div class="step-number">3</div>
-                <div class="step-text">The system tailors your CV for each job by highlighting relevant skills</div>
-            </div>
-        </div>
-        
-        <div class="row">
+        <div class="row g-4 mt-2">
             <div class="col-md-6">
                 <div class="card h-100">
-                    <div class="card-header">
-                        <h5 class="mb-0"><i class="fas fa-upload me-2"></i> Step 1: Upload CV Template</h5>
+                    <div class="card-header border-0 pb-0">
+                        <h5 class="mb-0">1. Base Profile</h5>
                     </div>
-                    <div class="card-body d-flex flex-column">
-                        <p>Upload your CV template that will be tailored for each job</p>
-                        
+                    <div class="card-body">
                         <form method="POST" enctype="multipart/form-data" action="{{ url_for('upload_cv') }}" id="cv-upload-form">
-                            <label for="cv_file" class="upload-area" id="upload-label">
-                                <div class="upload-icon">
-                                    <i class="fas fa-cloud-upload-alt"></i>
-                                </div>
-                                <h3 class="upload-text">Drag & Drop your CV here</h3>
-                                <p class="upload-hint">or click to browse files</p>
-                                <p class="upload-hint text-muted">(Only .docx files are supported)</p>
+                            <label for="cv_file" class="upload-area w-100" id="upload-label">
+                                <div style="font-size: 2rem; margin-bottom: 1rem; color: var(--text-secondary);">📄</div>
+                                <h6 class="mb-2">Upload Resume (.docx)</h6>
+                                <p class="text-secondary mb-0" style="font-size: 0.85rem;">Select your base template</p>
                             </label>
-                            <input type="file" name="cv_file" id="cv_file" class="file-input" accept=".docx" required>
+                            <input type="file" name="cv_file" id="cv_file" class="d-none" accept=".docx" required onchange="document.getElementById('cv-upload-form').submit()">
                             
-                            <div id="file-selected" class="alert alert-info d-none mb-3">
-                                <i class="fas fa-file-word me-2"></i>
-                                <span id="file-name">No file selected</span>
-                            </div>
-                            
-                            <button type="submit" class="btn btn-primary w-100" id="upload-button">
-                                <i class="fas fa-upload me-2"></i>Upload CV Template
-                            </button>
+                            {% if session.get('cv_template') %}
+                            <div class="mt-3 text-center text-success" style="font-size: 0.9rem;">✓ Profile loaded</div>
+                            {% endif %}
                         </form>
                     </div>
                 </div>
@@ -246,25 +199,72 @@
             
             <div class="col-md-6">
                 <div class="card h-100">
-                    <div class="card-header">
-                        <h5 class="mb-0"><i class="fas fa-search me-2"></i> Step 2: Search for Jobs</h5>
+                    <div class="card-header border-0 pb-0">
+                        <h5 class="mb-0">2. Target Role</h5>
                     </div>
                     <div class="card-body">
                         <form action="{{ url_for('search_jobs') }}" method="post">
-                            <div class="mb-3">
-                                <label for="keyword" class="form-label">Job Title</label>
-                                <input type="text" class="form-control" id="keyword" name="keyword" placeholder="e.g., Software Engineer" required>
+                            <div class="row g-2 mb-2">
+                                <div class="col-md-6">
+                                    <label class="form-label" style="font-size: 0.8rem; margin-bottom: 0.2rem;">Job Title</label>
+                                    <input type="text" class="form-control form-control-sm" name="keyword" placeholder="Software Engineer" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" style="font-size: 0.8rem; margin-bottom: 0.2rem;">Location</label>
+                                    <input type="text" class="form-control form-control-sm" name="location" placeholder="Remote, NYC" required>
+                                </div>
                             </div>
-                            <div class="mb-3">
-                                <label for="location" class="form-label">Location</label>
-                                <input type="text" class="form-control" id="location" name="location" placeholder="e.g., Remote, Berlin" required>
+                            
+                            <div class="row g-2 mb-2">
+                                <div class="col-md-4">
+                                    <label class="form-label" style="font-size: 0.8rem; margin-bottom: 0.2rem;">Date Posted</label>
+                                    <select class="form-select form-select-sm" name="date_since" style="border-color: var(--border-color); font-size: 0.85rem;">
+                                        <option value="pastMonth">Past Month</option>
+                                        <option value="pastWeek">Past Week</option>
+                                        <option value="past24Hours">Past 24 Hours</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label" style="font-size: 0.8rem; margin-bottom: 0.2rem;">Remote</label>
+                                    <select class="form-select form-select-sm" name="remote_filter" style="border-color: var(--border-color); font-size: 0.85rem;">
+                                        <option value="">Any</option>
+                                        <option value="remote">Remote</option>
+                                        <option value="on-site">On-site</option>
+                                        <option value="hybrid">Hybrid</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label" style="font-size: 0.8rem; margin-bottom: 0.2rem;">Max Results</label>
+                                    <input type="number" class="form-control form-control-sm" name="max_jobs" value="10" min="1" max="50">
+                                </div>
                             </div>
-                            <div class="mb-3">
-                                <label for="max_jobs" class="form-label">Number of Jobs</label>
-                                <input type="number" class="form-control" id="max_jobs" name="max_jobs" value="5" min="1" max="20">
+                            
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label" style="font-size: 0.8rem; margin-bottom: 0.2rem;">Experience Level</label>
+                                    <select class="form-select form-select-sm" name="experience_level" style="border-color: var(--border-color); font-size: 0.85rem;">
+                                        <option value="">Any Level</option>
+                                        <option value="entry level">Entry Level</option>
+                                        <option value="associate">Associate</option>
+                                        <option value="senior">Senior</option>
+                                        <option value="director">Director</option>
+                                        <option value="executive">Executive</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" style="font-size: 0.8rem; margin-bottom: 0.2rem;">Job Type</label>
+                                    <select class="form-select form-select-sm" name="job_type" style="border-color: var(--border-color); font-size: 0.85rem;">
+                                        <option value="">Any Type</option>
+                                        <option value="full time">Full Time</option>
+                                        <option value="part time">Part Time</option>
+                                        <option value="contract">Contract</option>
+                                        <option value="internship">Internship</option>
+                                    </select>
+                                </div>
                             </div>
-                            <button type="submit" class="btn btn-primary w-100" id="search-button">
-                                <i class="fas fa-search me-2"></i>Search Jobs
+                            
+                            <button type="submit" class="btn btn-primary w-100 mt-1" style="padding: 0.5rem;">
+                                Search Opportunities
                             </button>
                         </form>
                     </div>
@@ -272,78 +272,65 @@
             </div>
         </div>
         
-        <div class="text-center mt-5 text-muted">
-            <p>Job Application AI Agent helps you find relevant jobs and tailor your CV to match job requirements</p>
+        {% if jobs %}
+        <div class="mt-5 pt-4 border-top" id="search-results" style="border-color: var(--border-color) !important;">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h3 class="mb-0">Found {{ jobs|length }} Opportunities</h3>
+                <div class="d-flex gap-2">
+                    {% if excel_file %}
+                        <a href="{{ url_for('download_excel') }}" class="btn btn-secondary btn-sm">Download CSV</a>
+                    {% endif %}
+                    <a href="{{ url_for('make_all_cvs') }}" class="btn btn-primary btn-sm">Tailor All Resumes</a>
+                </div>
+            </div>
+
+            {% for job in jobs %}
+            <div class="card job-card" style="padding: 1.5rem; margin-bottom: 1rem;">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h5 class="mb-0" style="font-size: 1.15rem;">{{ job.title }}</h5>
+                    <span class="text-secondary" style="font-size: 0.85rem;">{{ job.posted_days_ago }}d ago</span>
+                </div>
+                
+                <div class="company-name" style="font-weight: 500; color: var(--text-secondary); font-size: 0.95rem; margin-bottom: 1rem;">{{ job.company }}</div>
+                
+                {% if job.matched_skills %}
+                <div class="mt-3 mb-4">
+                    <div class="text-uppercase mb-2" style="color: var(--text-secondary); letter-spacing: 0.05em; font-size: 0.75rem; font-weight: 600;">Requirements</div>
+                    <div>
+                        {% for skill in job.matched_skills %}
+                            <span style="display: inline-block; background: #f4f4f5; border: 1px solid #e4e4e7; color: #52525b; padding: 0.2rem 0.6rem; border-radius: 0.375rem; margin-right: 0.4rem; margin-bottom: 0.4rem; font-size: 0.8rem; font-weight: 500;">{{ skill }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+                
+                <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top" style="border-color: var(--border-color) !important;">
+                    <a href="{{ job.link }}" target="_blank" class="btn btn-light text-decoration-none">
+                        View Post
+                    </a>
+                    <a href="{{ url_for('make_cv', job_id=loop.index0) }}" class="btn btn-primary text-decoration-none">
+                        Tailor Resume
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        
+        <div class="row mt-5 pt-5 border-top" style="border-color: var(--border-color) !important;">
+            <div class="col-md-4 feature-item">
+                <div class="feature-title">Smart Extraction</div>
+                <p class="text-secondary text-sm">Automatically pulls key requirements from any job description.</p>
+            </div>
+            <div class="col-md-4 feature-item">
+                <div class="feature-title">Precision Tailoring</div>
+                <p class="text-secondary text-sm">Rewrites your experience points to match the exact role.</p>
+            </div>
+            <div class="col-md-4 feature-item">
+                <div class="feature-title">Batch Processing</div>
+                <p class="text-secondary text-sm">Generate tailored resumes for multiple jobs simultaneously.</p>
+            </div>
         </div>
     </div>
-    
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            const fileInput = document.getElementById('cv_file');
-            const uploadLabel = document.getElementById('upload-label');
-            const fileSelected = document.getElementById('file-selected');
-            const fileName = document.getElementById('file-name');
-            const uploadButton = document.getElementById('upload-button');
-            const searchButton = document.getElementById('search-button');
-            
-            // Check if CV is already uploaded
-            {% if session.get('cv_template') %}
-                fileSelected.classList.remove('d-none');
-                fileName.textContent = "CV template uploaded successfully";
-                uploadButton.innerHTML = '<i class="fas fa-check-circle me-2"></i>CV Template Uploaded';
-                uploadButton.classList.remove('btn-primary');
-                uploadButton.classList.add('btn-success');
-            {% endif %}
-            
-            uploadLabel.addEventListener('click', function() {
-                fileInput.click();
-            });
-            
-            fileInput.addEventListener('change', function() {
-                if (fileInput.files.length > 0) {
-                    fileName.textContent = fileInput.files[0].name;
-                    fileSelected.classList.remove('d-none');
-                    uploadLabel.style.borderColor = '#0d6efd';
-                } else {
-                    fileSelected.classList.add('d-none');
-                    uploadLabel.style.borderColor = '#dee2e6';
-                }
-            });
-            
-            // Drag and drop functionality
-            uploadLabel.addEventListener('dragover', function(e) {
-                e.preventDefault();
-                uploadLabel.style.borderColor = '#0d6efd';
-                uploadLabel.style.backgroundColor = '#f1f8ff';
-            });
-            
-            uploadLabel.addEventListener('dragleave', function(e) {
-                e.preventDefault();
-                uploadLabel.style.borderColor = '#dee2e6';
-                uploadLabel.style.backgroundColor = '#f8f9fa';
-            });
-            
-            uploadLabel.addEventListener('drop', function(e) {
-                e.preventDefault();
-                
-                if (e.dataTransfer.files.length > 0) {
-                    fileInput.files = e.dataTransfer.files;
-                    if (fileInput.files[0].name.endsWith('.docx')) {
-                        fileName.textContent = fileInput.files[0].name;
-                        fileSelected.classList.remove('d-none');
-                        
-                        // Auto-submit the form when a file is dropped
-                        document.getElementById('cv-upload-form').submit();
-                    } else {
-                        alert('Please upload a .docx file');
-                    }
-                }
-                
-                uploadLabel.style.borderColor = '#dee2e6';
-                uploadLabel.style.backgroundColor = '#f8f9fa';
-            });
-        });
-    </script>
 </body>
-</html> 
+</html>

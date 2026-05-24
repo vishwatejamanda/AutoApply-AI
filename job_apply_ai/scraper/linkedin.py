@@ -2,19 +2,17 @@
 LinkedIn Job Scraper Module
 
 This module provides functionality to scrape job listings from LinkedIn,
-including job titles, company names, links, and full job descriptions.
+using the linkedin-jobs-api Node.js package instead of Selenium for better stability.
 """
 
-import time
+import os
+import json
+import subprocess
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime
 import pandas as pd
-import undetected_chromedriver as uc
-from selenium import webdriver
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.common.exceptions import TimeoutException, NoSuchElementException
+import requests
+from bs4 import BeautifulSoup
 
 # Configure logging
 logging.basicConfig(
@@ -25,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 class LinkedInScraper:
     """
-    A class to scrape job listings from LinkedIn.
+    A class to scrape job listings from LinkedIn using a Node.js API wrapper.
     """
     
     def __init__(self, headless=True):
@@ -33,34 +31,11 @@ class LinkedInScraper:
         Initialize the LinkedIn scraper.
         
         Args:
-            headless (bool): Whether to run the browser in headless mode.
+            headless (bool): Kept for backward compatibility. Not used.
         """
-        self.headless = headless
+        self.node_script_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'node_linkedin.js')
         
-    def _configure_driver(self):
-        """
-        Configure and return a Chrome WebDriver.
-        
-        Returns:
-            WebDriver: Configured Chrome WebDriver instance.
-        """
-        options = webdriver.ChromeOptions()
-        if self.headless:
-            options.add_argument("--headless")
-        options.add_argument("--no-sandbox")
-        options.add_argument("--disable-dev-shm-usage")
-        options.add_argument("--disable-notifications")
-        options.add_argument("--disable-extensions")
-        options.add_argument("--disable-gpu")
-        options.add_argument("--window-size=1920,1080")
-        
-        # Add user agent to avoid detection
-        options.add_argument("user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
-        
-        driver = uc.Chrome(options=options)
-        return driver
-    
-    def scrape_job_listings(self, keyword, location, max_jobs=10, max_days_old=14):
+    def scrape_job_listings(self, keyword, location, max_jobs=10, date_since="pastMonth", job_type="", remote_filter="", experience_level="", max_days_old=14):
         """
         Scrape job listings from LinkedIn based on keyword and location.
         
@@ -68,80 +43,64 @@ class LinkedInScraper:
             keyword (str): Job title or keyword to search for.
             location (str): Location to search in.
             max_jobs (int): Maximum number of jobs to scrape.
+            date_since (str): pastMonth, pastWeek, or past24Hours.
+            job_type (str): full time, part time, contract, etc.
+            remote_filter (str): remote, on-site, hybrid.
+            experience_level (str): entry level, associate, senior, etc.
             max_days_old (int): Maximum age of job postings in days.
             
         Returns:
             list: List of dictionaries containing job details.
         """
-        logger.info(f"Scraping LinkedIn jobs for '{keyword}' in '{location}'")
-        
-        driver = self._configure_driver()
-        search_url = f"https://www.linkedin.com/jobs/search?keywords={keyword.replace(' ', '%20')}&location={location.replace(' ', '%20')}"
+        logger.info(f"Scraping LinkedIn jobs for '{keyword}' in '{location}' using Node API (limit {max_jobs})")
         
         try:
-            driver.get(search_url)
+            # Call the Node.js script
+            result = subprocess.run(
+                ['node', self.node_script_path, keyword, location, str(max_jobs), date_since, job_type, remote_filter, experience_level],
+                capture_output=True,
+                text=True,
+                check=False
+            )
             
-            # Scroll to load more jobs
-            for _ in range(3):
-                driver.execute_script("window.scrollBy(0, 800);")
-                time.sleep(2)
-            
-            # Wait for job listings to appear
-            wait = WebDriverWait(driver, 15)
-            try:
-                wait.until(EC.presence_of_element_located((By.CLASS_NAME, "base-card")))
-            except TimeoutException:
-                logger.warning("No job listings found")
-                driver.quit()
+            if result.returncode != 0:
+                logger.error(f"Node script failed with output: {result.stderr}")
                 return []
+                
+            output = result.stdout.strip()
             
-            jobs = []
-            today = datetime.today()
-            job_elements = driver.find_elements(By.CLASS_NAME, "base-card")
-            
-            for job in job_elements[:max_jobs]:
+            # The script might output debugging info, try to find JSON block
+            if not output.startswith('['):
                 try:
-                    title = job.find_element(By.CSS_SELECTOR, "h3").text.strip()
-                    company = job.find_element(By.CSS_SELECTOR, "h4").text.strip()
-                    link = job.find_element(By.TAG_NAME, "a").get_attribute("href")
-                    
-                    # Check job posting date
-                    try:
-                        date_element = job.find_element(By.CSS_SELECTOR, "time")
-                        posted_time = date_element.get_attribute("datetime")
-                        if posted_time:
-                            posted_date = datetime.strptime(posted_time[:10], "%Y-%m-%d")
-                            days_ago = (today - posted_date).days
-                            if days_ago > max_days_old:
-                                logger.info(f"Skipping job: {title} (Posted {days_ago} days ago)")
-                                continue
-                        else:
-                            days_ago = "Unknown"
-                    except NoSuchElementException:
-                        logger.warning(f"Could not find post time for: {title}, assuming it's recent")
-                        days_ago = "Unknown"
-                    
-                    jobs.append({
-                        "title": title,
-                        "company": company,
-                        "link": link,
-                        "source": "LinkedIn",
-                        "posted_days_ago": days_ago
-                    })
-                    
-                except Exception as e:
-                    logger.error(f"Error processing job listing: {str(e)}")
-                    continue
+                    start_idx = output.find('[')
+                    end_idx = output.rfind(']') + 1
+                    if start_idx >= 0 and end_idx > 0:
+                        output = output[start_idx:end_idx]
+                except Exception:
+                    pass
             
-            logger.info(f"Successfully scraped {len(jobs)} job listings")
-            return jobs
+            jobs_data = json.loads(output)
+            
+            if 'error' in jobs_data:
+                logger.error(f"Error from LinkedIn API: {jobs_data['error']}")
+                return []
+                
+            formatted_jobs = []
+            for job in jobs_data:
+                formatted_jobs.append({
+                    "title": job.get('position', 'Unknown Title'),
+                    "company": job.get('company', 'Unknown Company'),
+                    "link": job.get('jobUrl', ''),
+                    "source": "LinkedIn",
+                    "posted_days_ago": job.get('date', 'Unknown')
+                })
+                
+            logger.info(f"Successfully retrieved {len(formatted_jobs)} job listings")
+            return formatted_jobs
             
         except Exception as e:
             logger.error(f"Error during job scraping: {str(e)}")
             return []
-            
-        finally:
-            driver.quit()
     
     def fetch_job_description(self, job_url):
         """
@@ -155,44 +114,40 @@ class LinkedInScraper:
         """
         logger.info(f"Fetching job description from {job_url}")
         
-        driver = self._configure_driver()
-        
         try:
-            driver.get(job_url)
-            wait = WebDriverWait(driver, 15)
+            # Add headers to mimic a browser request
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+            }
+            
+            response = requests.get(job_url, headers=headers, timeout=10)
+            response.raise_for_status()
+            
+            soup = BeautifulSoup(response.text, 'html.parser')
             
             # Job Title
-            try:
-                title_elem = wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "h1.topcard__title")))
-                job_title = title_elem.text.strip()
-            except TimeoutException:
-                logger.warning("Could not find job title")
-                job_title = ""
+            job_title = ""
+            title_elem = soup.find('h1', class_='top-card-layout__title') or soup.find('h1', class_='topcard__title')
+            if title_elem:
+                job_title = title_elem.get_text(strip=True)
             
             # Company Name
-            try:
-                company_elem = wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "a.topcard__org-name-link")))
-                company_name = company_elem.text.strip()
-            except TimeoutException:
-                logger.warning("Could not find company name")
-                company_name = ""
+            company_name = ""
+            company_elem = soup.find('a', class_='topcard__org-name-link')
+            if company_elem:
+                company_name = company_elem.get_text(strip=True)
             
             # Job Description
-            try:
-                desc_elem = wait.until(EC.presence_of_element_located((By.CLASS_NAME, "description__text")))
-                job_description = desc_elem.text.strip()
-            except TimeoutException:
-                logger.warning("Could not find job description")
-                job_description = ""
+            job_description = ""
+            desc_elem = soup.find('div', class_='show-more-less-html__markup') or soup.find('div', class_='description__text')
+            if desc_elem:
+                job_description = desc_elem.get_text(strip=True)
             
             return job_title, company_name, job_description
             
         except Exception as e:
-            logger.error(f"Error fetching job description: {str(e)}")
+            logger.error(f"Error fetching job description via requests: {str(e)}")
             return "", "", ""
-            
-        finally:
-            driver.quit()
     
     def save_jobs_to_excel(self, jobs, filename=None):
         """
@@ -211,6 +166,15 @@ class LinkedInScraper:
         
         df = pd.DataFrame(jobs)
         
+        import re
+        def clean_for_excel(text):
+            if isinstance(text, str):
+                return re.sub(r'[\000-\010]|[\013-\014]|[\016-\037]', '', text)
+            return text
+            
+        for col in df.columns:
+            df[col] = df[col].apply(clean_for_excel)
+        
         if filename is None:
             today_date = datetime.today().strftime("%Y-%m-%d")
             filename = f"linkedin_jobs_{today_date}.xlsx"
@@ -220,7 +184,6 @@ class LinkedInScraper:
         
         return filename
 
-
 def main():
     """
     Main function to demonstrate the LinkedIn scraper.
@@ -228,8 +191,8 @@ def main():
     keyword = input("Enter job title (e.g., Software Engineer): ")
     location = input("Enter location (e.g., Remote, New York, Berlin): ")
     
-    scraper = LinkedInScraper(headless=True)
-    jobs = scraper.scrape_job_listings(keyword, location)
+    scraper = LinkedInScraper()
+    jobs = scraper.scrape_job_listings(keyword, location, max_jobs=5)
     
     if jobs:
         # Fetch full job descriptions
@@ -244,6 +207,5 @@ def main():
     else:
         print("\n❌ No LinkedIn jobs found.")
 
-
 if __name__ == "__main__":
-    main() 
+    main()

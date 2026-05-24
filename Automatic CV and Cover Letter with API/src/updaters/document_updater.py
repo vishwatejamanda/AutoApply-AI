@@ -16,28 +16,32 @@ from datetime import datetime
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from parsers.document_parser import CVParser, CoverLetterParser
-from utils.openai_integration import OpenAIIntegration
+from utils.mistral_integration import MistralIntegration
 
 
 class DocumentUpdater:
     """Class for updating CV and cover letter documents based on job descriptions."""
     
-    def __init__(self, cv_path: str, cover_letter_path: str, openai_integration: OpenAIIntegration):
+    def __init__(self, cv_path: str, mistral_integration: MistralIntegration, cover_letter_path: str = None):
         """Initialize document updater.
         
         Args:
             cv_path: Path to the CV document
-            cover_letter_path: Path to the cover letter document
-            openai_integration: Initialized OpenAIIntegration instance
+            mistral_integration: Initialized MistralIntegration instance
+            cover_letter_path: Path to the cover letter document (optional)
         """
         if not os.path.exists(cv_path):
             raise FileNotFoundError(f"CV file not found: {cv_path}")
-        if not os.path.exists(cover_letter_path):
+        if cover_letter_path and not os.path.exists(cover_letter_path):
             raise FileNotFoundError(f"Cover letter file not found: {cover_letter_path}")
             
         self.cv_parser = CVParser(cv_path)
-        self.cover_letter_parser = CoverLetterParser(cover_letter_path)
-        self.openai_integration = openai_integration
+        if cover_letter_path:
+            self.cover_letter_parser = CoverLetterParser(cover_letter_path)
+        else:
+            self.cover_letter_parser = None
+            
+        self.mistral_integration = mistral_integration
         self.cv_path = cv_path
         self.cover_letter_path = cover_letter_path
         
@@ -53,8 +57,8 @@ class DocumentUpdater:
         # Get current CV content
         cv_content = self.cv_parser.get_all_text()
         
-        # Use OpenAI to analyze job description and suggest modifications
-        analysis_result = self.openai_integration.analyze_job_description(job_description, cv_content)
+        # Use Mistral to analyze job description and suggest modifications
+        analysis_result = self.mistral_integration.analyze_job_description(job_description, cv_content)
         
         return analysis_result
     
@@ -108,7 +112,7 @@ class DocumentUpdater:
             # Save the updated document
             new_doc.save(output_path)
             
-            return output_path
+            return output_path, suggestions
             
         except Exception as e:
             raise Exception(f"Error updating CV: {str(e)}")
@@ -128,8 +132,8 @@ class DocumentUpdater:
             cover_letter_content = self.cover_letter_parser.get_all_text()
             cv_content = self.cv_parser.get_all_text()
             
-            # Use OpenAI to generate tailored cover letter body
-            tailored_body = self.openai_integration.tailor_cover_letter(
+            # Use Mistral to generate tailored cover letter body
+            tailored_body = self.mistral_integration.tailor_cover_letter(
                 job_description, cover_letter_content, cv_content
             )
             
@@ -157,7 +161,7 @@ class DocumentUpdater:
         """Extract suggestions from text when JSON parsing fails.
         
         Args:
-            text: Raw text response from OpenAI
+            text: Raw text response from Mistral
             
         Returns:
             Dictionary with extracted suggestions

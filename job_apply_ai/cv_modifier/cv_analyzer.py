@@ -370,9 +370,12 @@ class CVModifier:
         if skills_idx is None:
             # Create a new skills section if one doesn't exist
             logger.info("Creating new skills section in CV")
-            skills_para = self.doc.add_paragraph()
-            skills_para.style = 'Heading 2'
-            skills_para.text = "Skills"
+            skills_para = self.doc.add_paragraph("Skills")
+            try:
+                skills_para.style = 'Heading 2'
+            except KeyError:
+                for run in skills_para.runs:
+                    run.bold = True
             skills_idx = len(self.doc.paragraphs) - 1
         
         # Clear existing content after the skills heading
@@ -400,15 +403,21 @@ class CVModifier:
         for category, skills in matched_categories.items():
             if skills:  # Only add categories with skills
                 # Add category as subheading
-                category_para = self.doc.add_paragraph()
-                category_para.style = 'Heading 3'
-                category_para.text = category
+                category_para = self.doc.add_paragraph(category)
+                try:
+                    category_para.style = 'Heading 3'
+                except KeyError:
+                    for run in category_para.runs:
+                        run.bold = True
                 
                 # Add skills as bullet points
                 for skill in skills:
-                    skill_para = self.doc.add_paragraph()
-                    skill_para.style = 'List Bullet'
-                    skill_para.text = skill
+                    skill_para = self.doc.add_paragraph(f"• {skill}")
+                    try:
+                        skill_para.style = 'List Bullet'
+                        skill_para.text = skill
+                    except KeyError:
+                        pass
         
         logger.info("Successfully updated skills section in CV")
         return True

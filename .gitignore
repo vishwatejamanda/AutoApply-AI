@@ -47,4 +47,11 @@ output/
 # Flask
 instance/
 .webassets-cache
-flask_session/ 
+flask_session/
+
+# Security
+.env
+.env.*
+
+# Node
+node_modules/ 
