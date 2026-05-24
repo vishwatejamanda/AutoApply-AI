@@ -1,100 +1,74 @@
-# Job Application AI Agent
+# AutoApply AI v3
 
-An intelligent AI-powered tool that automates the job application process by:
-1. Scraping job listings from platforms like LinkedIn
-2. Analyzing job descriptions to extract key requirements
-3. Automatically tailoring your CV to match job requirements
-4. Generating customized cover letters
+An intelligent, fully autonomous AI agent that automates the tedious job application process. 
 
-## Features
+AutoApply AI scrapes thousands of live job listings, uses advanced language models (Mistral AI) to comprehend exactly what the hiring manager is looking for, and intelligently rewrites your CV's experience points to perfectly match the role—all in a sleek, minimalist Single Page Application (SPA).
 
-- **Job Scraping**: Automatically search and collect job listings from LinkedIn
-- **Intelligent Analysis**: Extract key skills and requirements from job descriptions
-- **CV Customization**: Tailor your CV to highlight relevant skills for each job
-- **Batch Processing**: Generate multiple tailored CVs for different jobs at once
-- **User-Friendly Interface**: Simple web interface to control the entire process
+## 🌟 Key Features
 
-## Setup
+- **High-Speed Scraper:** Powered by a headless Node.js API to scrape LinkedIn job listings without getting blocked.
+- **Mistral AI Tailoring:** Completely automated CV rewriting using the advanced `mistral-large-latest` language model.
+- **Single Page Application:** A premium, dark-mode, unified UI interface—no page jumps, no clunky refreshes.
+- **Batch Processing:** Rate-limit protected queue system to generate 10+ tailored resumes in a single click.
+- **Privacy First:** Your API keys stay locally on your machine in a secure `.env` file.
+
+---
+
+## 🚀 Quick Start Setup
 
 ### Prerequisites
-
 - Python 3.8+
-- Chrome browser (for web scraping)
+- Node.js & npm (Required for the high-speed LinkedIn scraper)
+- A Mistral AI API Key ([Get one here](https://console.mistral.ai/))
 
-### Installation
-
-1. Clone this repository:
+### 1. Clone the Repository
 ```bash
-git clone https://github.com/yourusername/Job-apply-AI-agent.git
-cd Job-apply-AI-agent
+git clone https://github.com/vishwatejamanda/AutoApply-AI.git
+cd AutoApply-AI
 ```
 
-2. Run the installation script:
-```bash
-# On Unix-based systems (macOS, Linux)
-./install.sh
-
-# On Windows
-install.bat
+### 2. Configure Mistral AI
+Create a new file named `.env` in the root of the project directory and paste your Mistral API key:
+```env
+MISTRAL_API_KEY=your_mistral_api_key_here
 ```
 
-This will:
-- Create a virtual environment
-- Install all dependencies
-- Download the required spaCy language model
-- Install the package in development mode
-
-## Usage
-
-### Web Interface
-
-1. Start the web interface:
+### 3. Install Dependencies
+Install both the Python backend dependencies and the Node.js scraper dependencies:
 ```bash
-# Activate the virtual environment first
-source venv/bin/activate  # On Unix-based systems
-venv\Scripts\activate.bat  # On Windows
+# Install Python dependencies and CLI tools
+pip install -e .
+pip install Flask-Session python-dotenv mistralai pandas python-docx spacy
 
-# Start the web app
-job-apply-ai web
+# Download the SpaCy NLP model
+python -m spacy download en_core_web_sm
+
+# Install the Node.js LinkedIn scraper
+npm install linkedin-jobs-api
 ```
 
-2. Open your browser and go to: http://localhost:5000
+---
 
-3. Upload your base CV template
+## 💻 Usage
 
-4. Search for jobs by entering a job title and location
-
-5. Generate tailored CVs for all jobs or for specific jobs
-
-### Command Line
-
-The application also provides a command-line interface:
-
+### Launching the Dashboard
+Start the local Flask development server:
 ```bash
-# Scrape job listings
-job-apply-ai scrape --keyword "Software Engineer" --location "Berlin" --max-jobs 5
-
-# Generate tailored CVs for all jobs in an Excel file
-job-apply-ai batch --cv path/to/cv_template.docx --jobs-file path/to/jobs.xlsx
-
-# Generate a tailored CV for a single job description
-job-apply-ai tailor --cv path/to/cv_template.docx --job path/to/job_description.txt
+job-apply-ai web --debug
 ```
+*Open your browser to `http://localhost:5000`*
 
-## Project Structure
+### The Workflow
+1. **Upload your Master CV:** Drag and drop your `.docx` base resume into the upload zone.
+2. **Search Opportunities:** Enter your target role and location. The Node.js scraper will fetch live jobs.
+3. **Tailor Resume:** Click "Tailor Resume" on any specific job to have Mistral AI automatically rewrite your CV to match the job description.
+4. **Batch Generation:** Click "Tailor All Resumes" to securely queue up and generate optimized CVs for every single job on the list.
 
-- `job_apply_ai/scraper/`: Job listing scraping modules
-- `job_apply_ai/cv_modifier/`: CV customization functionality
-- `job_apply_ai/utils/`: Utility functions and helpers
-- `job_apply_ai/ui/`: User interface components
-- `job_apply_ai/outputs/`: Output directories for jobs and CVs
-  - `job_apply_ai/outputs/jobs/`: Contains Excel files with job listings
-  - `job_apply_ai/outputs/cvs/`: Contains generated CV files
+## 📁 Project Structure
+- `job_apply_ai/ui/` - The Flask SPA server and HTML templates.
+- `job_apply_ai/scraper/` - The Node.js and Python hybrid scraping engine.
+- `job_apply_ai/cv_modifier/` - The Mistral AI prompt engineering and document rewriting logic.
+- `job_apply_ai/outputs/` - Where your finalized `.docx` resumes are saved.
 
-## Testing
-
-For detailed testing instructions, see [TESTING_GUIDE.md](TESTING_GUIDE.md).
-
-## Contributing
-
+## 🤝 Contributing
 Contributions are welcome! Please feel free to submit a Pull Request.
