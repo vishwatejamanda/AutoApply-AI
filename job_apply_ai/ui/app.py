@@ -64,16 +64,22 @@ def search_jobs():
         job_type = request.form.get('job_type', '')
         remote_filter = request.form.get('remote_filter', '')
         experience_level = request.form.get('experience_level', '')
+        walkin_filter = request.form.get('walkin_filter', '')
         
         if not keyword or not location:
             flash('Please enter both job title and location', 'error')
             return redirect(url_for('index'))
         
+        # If walk-in filter is enabled, append "walk in" to the keyword
+        search_keyword = keyword
+        if walkin_filter:
+            search_keyword = f"{keyword} walk in"
+        
         try:
             # Scrape jobs
             scraper = LinkedInScraper()
             jobs = scraper.scrape_job_listings(
-                keyword, 
+                search_keyword, 
                 location, 
                 max_jobs=max_jobs,
                 date_since=date_since,
@@ -136,7 +142,8 @@ def search_jobs():
             return render_template('index.html', 
                                   jobs=processed_jobs, 
                                   excel_file=filename,
-                                  excel_path=filepath)
+                                  excel_path=filepath,
+                                  walkin_active=bool(walkin_filter))
             
         except Exception as e:
             logger.error(f"Error during job search: {str(e)}")
